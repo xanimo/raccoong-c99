@@ -1,0 +1,7 @@
+*.o
+/test_shake256
+/test_vectors
+/test_derive
+/rgverify
+/rgderive
+__pycache__/
