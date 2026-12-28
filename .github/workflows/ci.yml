@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-latest]
+        cc: [gcc, clang]
+        exclude:
+          - os: macos-latest
+            cc: gcc
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: xanimo/ctgauss
+          ref: 7656822f54b1682391276ec724c549e01387a0fb
+          path: ctgauss
+      - run: make check CC=${{ matrix.cc }} CTGAUSS=ctgauss
+      - run: python3 py/run_vectors.py vectors/verify.txt
+      - run: python3 py/run_vectors.py vectors/limits.txt
+      - run: python3 py/run_derive.py derive vectors/derive.txt
+      - run: python3 py/run_derive.py seed vectors/seed.txt
