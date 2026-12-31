@@ -39,8 +39,8 @@ int raccoong_xpub_decode(raccoong_xpub *x, const uint8_t *in, size_t len)
     const uint8_t *p;
     unsigned n;
     if (len != RACCOONG_XPUB_BYTES) return 0;
-    if (in[48] > RACCOONG_MAX_DEPTH) return 0;
-    p = in + 49;
+    if (in[SEEDA_BYTES + 32] > RACCOONG_MAX_DEPTH) return 0;
+    p = in + SEEDA_BYTES + 33;
     for (n = 0; n < K * N; n++) {
         size_t bit = (size_t)29 * n, byte = bit >> 3;
         unsigned shift = (unsigned)(bit & 7), k;
@@ -50,19 +50,19 @@ int raccoong_xpub_decode(raccoong_xpub *x, const uint8_t *in, size_t len)
         if (v >= Q) return 0;
         x->t[n] = (uint32_t)v;
     }
-    memcpy(x->seed_a, in, 16);
-    memcpy(x->cc, in + 16, 32);
-    x->depth = in[48];
+    memcpy(x->seed_a, in, SEEDA_BYTES);
+    memcpy(x->cc, in + SEEDA_BYTES, 32);
+    x->depth = in[SEEDA_BYTES + 32];
     return 1;
 }
 
 void raccoong_xpub_encode(uint8_t out[RACCOONG_XPUB_BYTES], const raccoong_xpub *x)
 {
-    uint8_t *p = out + 49;
+    uint8_t *p = out + SEEDA_BYTES + 33;
     unsigned n, k;
-    memcpy(out, x->seed_a, 16);
-    memcpy(out + 16, x->cc, 32);
-    out[48] = x->depth;
+    memcpy(out, x->seed_a, SEEDA_BYTES);
+    memcpy(out + SEEDA_BYTES, x->cc, 32);
+    out[SEEDA_BYTES + 32] = x->depth;
     memset(p, 0, K * N * 29 / 8);
     for (n = 0; n < K * N; n++) {
         size_t bit = (size_t)29 * n, byte = bit >> 3;
@@ -88,20 +88,18 @@ static void identifier(uint8_t tr[TR_BYTES], const raccoong_xpub *x)
 }
 
 /* The key: seedA, tr and the k*N coefficients of the rounded key,
- * ((t + 2^16) >> 17) mod 4056, at 12 bits each. */
+ * ((t + 2^15) >> 16) mod 8112, at 13 bits each from the low bit of each byte. */
 void raccoong_xpub_key(uint8_t key[RACCOONG_KEY_BYTES], const raccoong_xpub *x)
 {
     uint8_t *p = key + SEEDA_BYTES + TR_BYTES;
-    unsigned n;
+    unsigned n, k;
     memcpy(key, x->seed_a, SEEDA_BYTES);
     identifier(key + SEEDA_BYTES, x);
-    for (n = 0; n < K * N; n += 2) {
-        uint32_t a = ((x->t[n] + (1u << (NU_T - 1))) >> NU_T) % Q_T;
-        uint32_t b = ((x->t[n + 1] + (1u << (NU_T - 1))) >> NU_T) % Q_T;
-        p[0] = (uint8_t)a;
-        p[1] = (uint8_t)(a >> 8 | b << 4);
-        p[2] = (uint8_t)(b >> 4);
-        p += 3;
+    memset(p, 0, K * N * 13 / 8);
+    for (n = 0; n < K * N; n++) {
+        unsigned bit = 13 * n, byte = bit >> 3;
+        uint32_t v = (((x->t[n] + (1u << (NU_T - 1))) >> NU_T) % Q_T) << (bit & 7);
+        for (k = 0; k < 3 && byte + k < K * N * 13 / 8; k++) p[byte + k] |= (uint8_t)(v >> (8 * k));
     }
 }
 

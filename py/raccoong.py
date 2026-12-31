@@ -12,18 +12,18 @@ N = 256            # degree
 K = 5              # rows of A
 L = 4              # columns of A
 Q = 531628033      # 1014 * 2^19 + 1
-NU_T = 17          # bits dropped from the key
+NU_T = 16          # bits dropped from the key
 NU_W = 19          # bits dropped from the commitment
-Q_T = Q >> NU_T    # 4056
+Q_T = Q >> NU_T    # 8112
 Q_W = Q >> NU_W    # 1014
-TAU = 23           # weight of the challenge
-B = 8204010870240025   # bound on the squared norm of (z, 2^nu_w h)
+TAU = 39           # weight of the challenge
+B = 8165702557732729   # bound on the squared norm of (z, 2^nu_w h)
 
-SEEDA_LEN = 16
+SEEDA_LEN = 32
 TR_LEN = 32
 HASH_LEN = 32
 MU_LEN = 32
-PK_LEN = 1968
+PK_LEN = 2144
 SIG_LEN = 3656
 
 Z_LOW, Z_UNARY_MAX = 20, 15
@@ -31,8 +31,8 @@ H_LOW, H_UNARY_MAX = 1, 31
 
 CONTEXT = b"dogecoin-checksigpq-v1"
 
-assert Q == 1014 * 2 ** 19 + 1 and Q_T == 4056 and Q_W == 1014
-assert PK_LEN == SEEDA_LEN + TR_LEN + K * N * 12 // 8
+assert Q == 1014 * 2 ** 19 + 1 and Q_T == 8112 and Q_W == 1014
+assert PK_LEN == SEEDA_LEN + TR_LEN + K * N * 13 // 8
 
 
 def shake256(data, outlen):
@@ -131,8 +131,8 @@ def ring_mul_fast(a, b):
 # The key
 
 def decode_key(key):
-    """seedA, tr and the k*N rounded coefficients at 12 bits each, from the low bit
-    of each byte. None if the length is wrong or a coefficient is 4056 or above."""
+    """seedA, tr and the k*N rounded coefficients at 13 bits each, from the low bit
+    of each byte. None if the length is wrong or a coefficient is 8112 or above."""
     if len(key) != PK_LEN:
         return None
     seed_a = key[:SEEDA_LEN]
@@ -140,7 +140,7 @@ def decode_key(key):
     bits = int.from_bytes(key[SEEDA_LEN + TR_LEN:], "little")
     t = []
     for n in range(K * N):
-        v = (bits >> (12 * n)) & 0xFFF
+        v = (bits >> (13 * n)) & 0x1FFF
         if v >= Q_T:
             return None
         t.append(v)
@@ -200,10 +200,10 @@ def decode_signature(sig):
 
 
 def challenge(chash):
-    """tau coefficients of +-1 from SHAKE256(hash): four bytes of signs, then for
-    i from 233 to 255 the next byte j that is at most i."""
+    """tau coefficients of +-1 from SHAKE256(hash): eight bytes of signs, then for
+    i from 217 to 255 the next byte j that is at most i."""
     s = Stream(chash)
-    signs = int.from_bytes(s.read(4), "little")
+    signs = int.from_bytes(s.read(8), "little")
     c = [0] * N
     for i in range(N - TAU, N):
         while True:

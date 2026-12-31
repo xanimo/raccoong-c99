@@ -15,9 +15,9 @@ B_S = 7553500         # bound on the squared norm of a tweak's s'
 B_E = 8934139         # bound on the squared norm of a tweak's e'
 D_MAX = 31            # most non-hardened steps from a seed node
 HARDENED = 1 << 31
-XPUB_LEN = 4689
+XPUB_LEN = 4705
 
-assert XPUB_LEN == 16 + 32 + 1 + K * N * 29 // 8
+assert XPUB_LEN == rg.SEEDA_LEN + 32 + 1 + K * N * 29 // 8
 
 
 def le32(i):
@@ -70,9 +70,9 @@ class Node:
         return identifier(self.seed_a, self.t)
 
     def key(self):
-        """The key that goes on chain: seedA, tr and the rounded t at 12 bits."""
-        rounded = [((v + (1 << 16)) >> 17) % rg.Q_T for v in self.t]
-        return self.seed_a + self.tr + pack(rounded, 12)
+        """The key that goes on chain: seedA, tr and the rounded t at 13 bits."""
+        rounded = [((v + (1 << 15)) >> 16) % rg.Q_T for v in self.t]
+        return self.seed_a + self.tr + pack(rounded, 13)
 
     def xpub(self):
         """seedA, cc, the depth as one byte and the full t at 29 bits a coefficient."""
@@ -86,11 +86,11 @@ def decode_xpub(data):
     """None if the length is wrong, the depth above 31 or a coefficient q or above."""
     if len(data) != XPUB_LEN:
         return None
-    depth = data[48]
-    t = unpack(data[49:], 29, K * N)
+    depth = data[64]
+    t = unpack(data[65:], 29, K * N)
     if depth > D_MAX or any(v >= Q for v in t):
         return None
-    return Node(data[:16], data[16:48], depth, t)
+    return Node(data[:32], data[32:64], depth, t)
 
 
 def seed_node(seed_a, kseed, cc):
@@ -102,9 +102,9 @@ def seed_node(seed_a, kseed, cc):
 
 
 def master(seed):
-    """seedA || kseed || cc = SHAKE256(seed || 0x10)[0:80]"""
-    b = shake256(seed + b"\x10", 80)
-    return seed_node(b[:16], b[16:48], b[48:80])
+    """seedA || kseed || cc = SHAKE256(seed || 0x10)[0:96]"""
+    b = shake256(seed + b"\x10", 96)
+    return seed_node(b[:32], b[32:64], b[64:96])
 
 
 def tweak(node, index):

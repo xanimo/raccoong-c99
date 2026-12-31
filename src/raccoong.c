@@ -10,8 +10,8 @@
 /* Parameters */
 #define NU_W 19         /* bits dropped from the commitment */
 #define Q_W 1014u       /* q >> nu_w */
-#define TAU 23          /* weight of the challenge */
-#define NORM_BOUND 8204010870240025ULL  /* B */
+#define TAU 39          /* weight of the challenge */
+#define NORM_BOUND 8165702557732729ULL  /* B */
 
 #define HASH_BYTES 32
 
@@ -31,7 +31,7 @@
 #define psi_powers rg_psi_powers
 #define expand_entry rg_expand_entry
 
-typedef char check_key_size[RACCOONG_KEY_BYTES == SEEDA_BYTES + TR_BYTES + K * N * 12 / 8 ? 1 : -1];
+typedef char check_key_size[RACCOONG_KEY_BYTES == SEEDA_BYTES + TR_BYTES + K * N * 13 / 8 ? 1 : -1];
 
 static uint32_t mulq(uint32_t a, uint32_t b) { return (uint32_t)((uint64_t)a * b % Q); }
 
@@ -100,14 +100,16 @@ static int get_bit(bits_t *b, unsigned *bit)
     return 1;
 }
 
-/* The key: the k*N rounded coefficients at 12 bits each. A coefficient of 4056
- * or above fails. */
+/* The key: the k*N rounded coefficients at 13 bits each, from the low bit of
+ * each byte. A coefficient of 8112 or above fails. */
 static int decode_rounded_key(uint32_t t[K * N], const uint8_t *packed)
 {
     unsigned n;
     for (n = 0; n < K * N; n++) {
-        const uint8_t *p = packed + 3 * (n / 2);
-        uint32_t v = (n & 1) ? ((uint32_t)p[1] >> 4 | (uint32_t)p[2] << 4) : ((uint32_t)p[0] | ((uint32_t)p[1] & 0x0f) << 8);
+        unsigned bit = 13 * n, byte = bit >> 3;
+        uint32_t v = (uint32_t)packed[byte] | (uint32_t)packed[byte + 1] << 8;
+        if (byte + 2 < K * N * 13 / 8) v |= (uint32_t)packed[byte + 2] << 16;
+        v = (v >> (bit & 7)) & 0x1fffu;
         if (v >= Q_T) return 0;
         t[n] = v;
     }
@@ -154,19 +156,19 @@ static int decode_signature(int32_t z[L * N], int32_t h[K * N], const uint8_t *s
 }
 
 /* The signature: the challenge of a 32-byte hash is read from SHAKE256(hash). The
- * first four bytes, little-endian, give the signs from the low bit. For i from 233
+ * first eight bytes, little-endian, give the signs from the low bit. For i from 217
  * to 255 the next byte j that is at most i is taken, c[i] is set to c[j] and c[j]
  * to -1 if the next sign bit is one and to 1 if not. */
 static void challenge(int8_t c[N], const uint8_t hash[HASH_BYTES])
 {
     shake256_ctx s;
-    uint8_t b[4];
-    uint32_t signs;
+    uint8_t b[8];
+    uint64_t signs = 0;
     unsigned i;
     shake256_init(&s);
     shake256_absorb(&s, hash, HASH_BYTES);
-    shake256_squeeze(&s, b, 4);
-    signs = (uint32_t)b[0] | (uint32_t)b[1] << 8 | (uint32_t)b[2] << 16 | (uint32_t)b[3] << 24;
+    shake256_squeeze(&s, b, 8);
+    for (i = 0; i < 8; i++) signs |= (uint64_t)b[i] << (8 * i);
     for (i = 0; i < N; i++) c[i] = 0;
     for (i = N - TAU; i < N; i++) {
         uint8_t j;
@@ -195,7 +197,7 @@ int raccoong_verify(const uint8_t *key, size_t key_len, const uint8_t mu[RACCOON
     seed_a = key;
     tr = key + SEEDA_BYTES;
 
-    /* 2. the rounded key; T is its coefficients times 2^17 mod q */
+    /* 2. the rounded key; T is its coefficients times 2^16 mod q */
     if (!decode_rounded_key(t, key + SEEDA_BYTES + TR_BYTES)) return 0;
     for (n = 0; n < K * N; n++) t[n] = (uint32_t)(((uint64_t)t[n] << NU_T) % Q);
 

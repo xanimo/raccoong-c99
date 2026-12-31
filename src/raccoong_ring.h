@@ -8,9 +8,9 @@
 #define K 5             /* rows of A */
 #define L 4             /* columns of A */
 #define Q 531628033u    /* 1014 * 2^19 + 1 */
-#define NU_T 17         /* bits dropped from the key */
-#define Q_T 4056u       /* q >> nu_t */
-#define SEEDA_BYTES 16
+#define NU_T 16         /* bits dropped from the key */
+#define Q_T 8112u       /* q >> nu_t */
+#define SEEDA_BYTES 32
 #define TR_BYTES 32
 
 /* pw[e] = PSI^e for e below 512 */
